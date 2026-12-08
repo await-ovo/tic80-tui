@@ -37,7 +37,7 @@ const optionalDeps = {}
 
 for (const target of TARGETS) {
   const slug = `${target.os}-${target.cpu}`
-  const pkgName = `${rootPkg.name}-${slug}`
+  const pkgName = `@${rootPkg.name}/${slug}`
   const srcDir = join(root, 'prebuilt', slug)
   const runnerSrc = join(srcDir, 'runner')
   const libSrc = join(srcDir, target.lib)

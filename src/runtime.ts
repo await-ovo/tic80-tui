@@ -82,11 +82,11 @@ const localRunner = join(
 
 /**
  * Resolve the platform-specific native runner binary:
- * 1. Installed optional platform package (`tic80-tui-<platform>-<arch>`)
+ * 1. Installed optional platform package (`@tic80-tui/<platform>-<arch>`)
  * 2. Local checkout / `tic80-tui setup` build (`prebuilt/<platform>-<arch>/runner`)
  */
 export function resolveDefaultRunner() {
-  const pkgName = `tic80-tui-${process.platform}-${process.arch}`
+  const pkgName = `@tic80-tui/${process.platform}-${process.arch}`
   try {
     const req = createRequire(import.meta.url)
     const pkgPath = req.resolve(`${pkgName}/package.json`)

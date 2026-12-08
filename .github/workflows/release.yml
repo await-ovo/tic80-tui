@@ -89,7 +89,7 @@ jobs:
 
       - name: Publish platform packages (OIDC Trusted Publishing)
         run: |
-          for pkg in npm/tic80-tui-*; do
+          for pkg in ./npm/@tic80-tui/*; do
             echo "Publishing $pkg..."
             npm publish "$pkg" --provenance --access public
           done
