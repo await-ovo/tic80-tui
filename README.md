@@ -28,6 +28,10 @@
 
 ---
 
+<p align="center">
+  <video src="https://github.com/user-attachments/assets/8b57c4d1-e6eb-471a-9584-d5293700004e" width="640" controls></video>
+</p>
+
 ## Features
 
 - 🎮 **Built-in Arcade Browser** — Browse & search 1,500+ official TIC-80 games with live cover previews.

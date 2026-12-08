@@ -19,6 +19,10 @@
 
 ---
 
+<p align="center">
+  <video src="https://github.com/user-attachments/assets/8b57c4d1-e6eb-471a-9584-d5293700004e" width="640" controls></video>
+</p>
+
 ## 核心特性
 
 - 🎮 **内置终端游戏大厅** — 带高清封面预览和即时搜索，逛遍 1,500+ 官方 TIC-80 游戏。
