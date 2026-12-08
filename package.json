@@ -46,7 +46,7 @@
     "check": "tsc --noEmit",
     "lint": "biome check . --diagnostic-level=info --no-errors-on-unmatched --write",
     "lint:check": "biome check . --diagnostic-level=info --no-errors-on-unmatched",
-    "release": "node scripts/release.mjs",
+    "release": "pnpm run lint:check && pnpm run check && pnpm test && bumpp --git-check --commit \"chore: release v%s\"",
     "prepare": "husky || true",
     "prepack": "pnpm run build:js"
   },
@@ -67,6 +67,7 @@
     "@types/node": "^24.0.0",
     "@types/omggif": "^1.0.5",
     "@types/pngjs": "^6.0.5",
+    "bumpp": "^12.3.0",
     "fflate": "^0.8.2",
     "husky": "^9.1.7",
     "lint-staged": "^16.4.0",
