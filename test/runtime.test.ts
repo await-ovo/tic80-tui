@@ -159,8 +159,10 @@ it('streams stereo PCM via onAudio, toggles mute, and pauses cleanly', async () 
     expect(audioChunks[0].length).toBeGreaterThan(0)
 
     cart.pause(true)
+    // Allow at most one in-flight tick to finish before verifying frames stay frozen
+    await setTimeout(25)
     const frozen = Buffer.from(cart.frame.rgba)
-    await setTimeout(50)
+    await setTimeout(60)
     expect(cart.frame.rgba.equals(frozen)).toBe(true)
 
     cart.pause(false)

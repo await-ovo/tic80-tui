@@ -63,8 +63,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-          registry-url: 'https://registry.npmjs.org'
+          node-version: 24
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
@@ -88,18 +87,14 @@ jobs:
       - name: Stage platform packages and inject optionalDependencies
         run: node scripts/prepare-release.mjs --strict --inject-optional
 
-      - name: Publish platform packages
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish platform packages (OIDC Trusted Publishing)
         run: |
           for pkg in npm/tic80-tui-*; do
             echo "Publishing $pkg..."
             npm publish "$pkg" --provenance --access public
           done
 
-      - name: Publish main package
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish main package (OIDC Trusted Publishing)
         run: npm publish --provenance --access public
 
       - name: Create GitHub Release
