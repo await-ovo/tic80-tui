@@ -1,5 +1,5 @@
 // A synchronous libretro frontend. Each 10-byte packet on stdin requests one game tick:
-//   [gamepad: u8, key_count: u8 (0..4), keys: u16le[4] (RETROK_*)]
+//   [gamepad: u8, flags_and_count: u8 (bit7=muted, bits0..3=key_count 0..4), keys: u16le[4]]
 // stdout carries a little-endian (width, height) pair followed by packed RGBA.
 #include "vendor/libretro.h"
 #include <signal.h>
@@ -9,12 +9,26 @@
 #include <string.h>
 #include <unistd.h>
 
+#define MINIAUDIO_IMPLEMENTATION
+#define MA_NO_DECODING
+#define MA_NO_ENCODING
+#define MA_NO_WAV
+#define MA_NO_FLAC
+#define MA_NO_MP3
+#define MA_NO_GENERATION
+#define MA_NO_ENGINE
+#define MA_NO_NODE_GRAPH
+#define MA_NO_RESOURCE_MANAGER
+#include "vendor/miniaudio.h"
+
 // TIC-80 native screen is 240x136, or 256x144 with the overscan border enabled.
 #define TIC80_MAX_WIDTH 256
 #define TIC80_MAX_HEIGHT 144
 // TIC-80 hardware supports up to 4 simultaneous keyboard keys per tick.
 #define TIC80_MAX_KEYS 4
 #define TICK_PACKET_SIZE (2 + TIC80_MAX_KEYS * 2)
+#define AUDIO_SAMPLE_RATE 44100
+#define AUDIO_CHANNELS 2
 // Throttle continuous pmem writes to at most once per second (60 ticks),
 // while still flushing immediately on the first change and before exit.
 #define SAVE_THROTTLE_FRAMES 60
@@ -24,10 +38,60 @@ static uint16_t active_keys[TIC80_MAX_KEYS];
 static unsigned active_key_count;
 static uint16_t prev_keys[TIC80_MAX_KEYS];
 static unsigned prev_key_count;
-static bool stopping, cart_error;
-static FILE *audio;
+static bool stopping, cart_error, audio_muted;
+static FILE *audio_pipe;
+static bool speaker_ready;
+static ma_pcm_rb audio_rb;
+static ma_device audio_dev;
 static struct retro_frame_time_callback clock_callback;
 static struct retro_keyboard_callback kbd_callback;
+
+static void audio_data_callback(ma_device *dev, void *out, const void *in,
+                                ma_uint32 frame_count) {
+  (void)dev;
+  (void)in;
+  uint8_t *dst = (uint8_t *)out;
+  ma_uint32 remaining = frame_count;
+  const size_t frame_bytes = sizeof(int16_t) * AUDIO_CHANNELS;
+
+  while (remaining > 0) {
+    ma_uint32 to_read = remaining;
+    void *src = NULL;
+    if (ma_pcm_rb_acquire_read(&audio_rb, &to_read, &src) != MA_SUCCESS ||
+        to_read == 0)
+      break;
+    if (audio_muted)
+      memset(dst, 0, to_read * frame_bytes);
+    else
+      memcpy(dst, src, to_read * frame_bytes);
+    ma_pcm_rb_commit_read(&audio_rb, to_read);
+    dst += to_read * frame_bytes;
+    remaining -= to_read;
+  }
+  if (remaining > 0)
+    memset(dst, 0, remaining * frame_bytes);
+}
+
+static void init_speaker(void) {
+  if (ma_pcm_rb_init(ma_format_s16, AUDIO_CHANNELS, AUDIO_SAMPLE_RATE / 10,
+                     NULL, NULL, &audio_rb) != MA_SUCCESS)
+    return;
+  ma_device_config cfg = ma_device_config_init(ma_device_type_playback);
+  cfg.playback.format = ma_format_s16;
+  cfg.playback.channels = AUDIO_CHANNELS;
+  cfg.sampleRate = AUDIO_SAMPLE_RATE;
+  cfg.dataCallback = audio_data_callback;
+  if (ma_device_init(NULL, &cfg, &audio_dev) != MA_SUCCESS) {
+    ma_pcm_rb_uninit(&audio_rb);
+    return;
+  }
+  if (ma_device_start(&audio_dev) != MA_SUCCESS) {
+    ma_device_uninit(&audio_dev);
+    ma_pcm_rb_uninit(&audio_rb);
+    return;
+  }
+  speaker_ready = true;
+}
 static void log_message(enum retro_log_level level, const char *fmt, ...) {
   if (level < RETRO_LOG_WARN)
     return;
@@ -98,8 +162,24 @@ static void video(const void *data, unsigned w, unsigned h, size_t pitch) {
     stopping = true;
 }
 static size_t samples(const int16_t *data, size_t frames) {
-  if (audio)
-    fwrite(data, sizeof(int16_t) * 2, frames, audio);
+  if (speaker_ready && !audio_muted) {
+    const uint8_t *src = (const uint8_t *)data;
+    size_t remaining = frames;
+    const size_t frame_bytes = sizeof(int16_t) * AUDIO_CHANNELS;
+    while (remaining > 0) {
+      ma_uint32 to_write = (ma_uint32)remaining;
+      void *dst = NULL;
+      if (ma_pcm_rb_acquire_write(&audio_rb, &to_write, &dst) != MA_SUCCESS ||
+          to_write == 0)
+        break;
+      memcpy(dst, src, to_write * frame_bytes);
+      ma_pcm_rb_commit_write(&audio_rb, to_write);
+      src += to_write * frame_bytes;
+      remaining -= to_write;
+    }
+  }
+  if (audio_pipe)
+    fwrite(data, sizeof(int16_t) * AUDIO_CHANNELS, frames, audio_pipe);
   return frames;
 }
 static void sample(int16_t left, int16_t right) {
@@ -169,8 +249,13 @@ int main(int argc, char **argv) {
   if (!bytes || fread(bytes, 1, size, cart) != (size_t)size)
     return 1;
   fclose(cart);
-  if (argc > 2 && strcmp(argv[2], "audio") == 0)
-    audio = fdopen(3, "wb");
+  if (argc > 2) {
+    if (strcmp(argv[2], "speaker") == 0 || strcmp(argv[2], "both") == 0)
+      init_speaker();
+    if (strcmp(argv[2], "pipe") == 0 || strcmp(argv[2], "both") == 0 ||
+        strcmp(argv[2], "audio") == 0)
+      audio_pipe = fdopen(3, "wb");
+  }
   retro_set_environment(environment);
   retro_set_video_refresh(video);
   retro_set_audio_sample(sample);
@@ -207,7 +292,9 @@ int main(int argc, char **argv) {
   uint8_t pkt[TICK_PACKET_SIZE];
   while (!stopping && fread(pkt, 1, sizeof(pkt), stdin) == sizeof(pkt)) {
     buttons = pkt[0];
-    active_key_count = pkt[1] > TIC80_MAX_KEYS ? TIC80_MAX_KEYS : pkt[1];
+    audio_muted = (pkt[1] & 0x80) != 0;
+    unsigned raw_count = pkt[1] & 0x0f;
+    active_key_count = raw_count > TIC80_MAX_KEYS ? TIC80_MAX_KEYS : raw_count;
     for (unsigned i = 0; i < active_key_count; ++i) {
       active_keys[i] =
           (uint16_t)pkt[2 + i * 2] | ((uint16_t)pkt[3 + i * 2] << 8);
@@ -247,6 +334,10 @@ int main(int argc, char **argv) {
   if (saved && (save_dirty || memcmp(saved, ram, save_size) != 0)) {
     if (!flush_save(argv[3], tmp, ram, saved, save_size))
       return 1;
+  }
+  if (speaker_ready) {
+    ma_device_uninit(&audio_dev);
+    ma_pcm_rb_uninit(&audio_rb);
   }
   retro_unload_game();
   retro_deinit();

@@ -1,7 +1,14 @@
-import { type Frame, type Key, type Rect, createImage, drawImage } from 'tui'
+import {
+  type Frame,
+  type Key,
+  type Rect,
+  type TerminalOutput,
+  createImage,
+  drawImage,
+} from 'tui'
 import type { Cart, Pixels } from '../../runtime.js'
 import { fitRect } from '../../utils.js'
-import { supportsKittyOverride } from './iterm.js'
+import { inlineImages, supportsInline, supportsKittyOverride } from './iterm.js'
 
 // TIC-80 default 1P controls: Arrows (D-pad) + Z/X/A/S (A/B/X/Y).
 const gamepadMap = new Map(
@@ -51,6 +58,13 @@ export interface Display {
   place(rect: Rect, image: Pixels): void
 }
 
+export interface TuiAdapterOptions {
+  display?: Display
+  blocks?: boolean
+  renderer?: 'auto' | 'image' | 'iterm' | 'blocks'
+  stream?: NodeJS.WriteStream
+}
+
 function heldMask(frame: Frame) {
   let mask = 0
   for (const [key, bit] of gamepadMap) if (frame.held(key)) mask |= bit
@@ -67,31 +81,65 @@ function heldRetroKeys(frame: Frame, extra?: number) {
 }
 
 /** The host owns runApp, the viewport, and any keys the adapter doesn't consume. */
-export function createTuiAdapter(
-  cart: Cart,
-  options: { display?: Display; blocks?: boolean } = {},
-) {
+export function createTuiAdapter(cart: Cart, options: TuiAdapterOptions = {}) {
+  const renderer = options.renderer ?? (options.blocks ? 'blocks' : 'auto')
+  const useBlocks = renderer === 'blocks'
+  const autoInline =
+    !options.display && !useBlocks && (renderer === 'iterm' || supportsInline())
+      ? inlineImages(options.stream ?? process.stdout)
+      : undefined
+  const display = options.display ?? autoInline
+
   let last: Pixels | undefined
   let image: ReturnType<typeof createImage> | undefined
+  let paused = false
+  let lastKey: string | undefined
+  let lastKeyAt = 0
+
   return {
+    /** Pass to `runApp({ output: player.output })` to enable automatic OSC 1337 support. */
+    get output(): TerminalOutput | undefined {
+      return autoInline?.output
+    },
+    get usesInline() {
+      return Boolean(display)
+    },
+    get paused() {
+      return paused
+    },
+    /** Most recent non-gamepad keyboard key (auto-expires after 400ms). */
+    get lastKey() {
+      if (lastKey && performance.now() - lastKeyAt > 400) {
+        lastKey = undefined
+      }
+      return lastKey
+    },
     handleKey(key: Key, frame: Frame) {
-      if (key.ctrl || key.alt) return false
+      if (paused || key.ctrl || key.alt) return false
       const bit = gamepadMap.get(key.base)
       const retroKey = retroKeyMap.get(key.base)
       if (!bit && retroKey === undefined) return false
       // Latch short taps that finish between two presentation frames.
       if (bit) cart.setGamepad(heldMask(frame) | bit)
-      if (retroKey !== undefined) cart.setKeys(heldRetroKeys(frame, retroKey))
+      if (retroKey !== undefined) {
+        cart.setKeys(heldRetroKeys(frame, retroKey))
+        if (!bit) {
+          lastKey = key.base
+          lastKeyAt = performance.now()
+        }
+      }
       return true
     },
     draw(frame: Frame, area: Rect) {
-      cart.setGamepad(heldMask(frame))
-      cart.setKeys(heldRetroKeys(frame))
+      if (!paused) {
+        cart.setGamepad(heldMask(frame))
+        cart.setKeys(heldRetroKeys(frame))
+      }
       const pixels = cart.frame
       const rect = fitRect(area, pixels, frame)
       if (!rect) return
-      if (options.display) {
-        options.display.place(rect, pixels)
+      if (display) {
+        display.place(rect, pixels)
         return
       }
       if (last !== pixels) {
@@ -100,16 +148,17 @@ export function createTuiAdapter(
         image = current
         last = pixels
       }
-      const useKitty =
-        !options.blocks && (frame.graphics || supportsKittyOverride())
+      const useKitty = !useBlocks && (frame.graphics || supportsKittyOverride())
       drawImage(
         useKitty !== frame.graphics ? { ...frame, graphics: useKitty } : frame,
         rect,
         image!,
       )
     },
-    pause(paused: boolean) {
-      cart.pause(paused)
+    pause(value: boolean) {
+      paused = value
+      if (paused) lastKey = undefined
+      cart.pause(value)
     },
     close() {
       cart.close()

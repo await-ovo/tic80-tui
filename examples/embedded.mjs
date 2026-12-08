@@ -1,14 +1,12 @@
-import { spawn } from 'node:child_process'
 import { basename } from 'node:path'
 import {
   canShowConsoleShell,
+  createAudioMeter,
   createTuiAdapter,
   drawConsoleShell,
-  inlineImages,
   listCarts,
   openCart,
   resolveCart,
-  supportsInline,
   supportsKittyOverride,
 } from 'tic80-tui'
 import {
@@ -22,68 +20,22 @@ import {
   text,
 } from 'tui'
 
-let cartPath
-if (process.argv[2]) {
-  cartPath = await resolveCart(process.argv[2])
-} else {
-  const saved = await listCarts()
-  if (saved.length === 0) {
-    console.error(
-      'No local cartridges found. Pass a .tic path or run `tic80-tui browse` first.',
-    )
-    process.exit(1)
-  }
-  cartPath = saved[0].path
+const cartPath = process.argv[2]
+  ? await resolveCart(process.argv[2])
+  : (await listCarts())[0]?.path
+if (!cartPath) {
+  console.error(
+    'No local cartridges found. Pass a .tic path or run `tic80-tui browse` first.',
+  )
+  process.exit(1)
 }
 
-let audioLevel = 0
-let muted = false
-let audioProc = spawn(
-  'ffplay',
-  [
-    '-nodisp',
-    '-autoexit',
-    '-loglevel',
-    'error',
-    '-f',
-    's16le',
-    '-ar',
-    '44100',
-    '-ch_layout',
-    'stereo',
-    '-i',
-    'pipe:0',
-  ],
-  { stdio: ['pipe', 'ignore', 'ignore'] },
-)
-const stopAudio = () => {
-  audioProc?.kill()
-  audioProc = undefined
-}
-audioProc.on('error', stopAudio)
-audioProc.stdin?.on('error', stopAudio)
-
+const meter = createAudioMeter()
 const cart = await openCart(cartPath, {
-  onAudio(pcm) {
-    let sum = 0
-    const samples = Math.min(pcm.length >> 1, 256)
-    for (let i = 0; i < samples; i++) {
-      const v = pcm.readInt16LE(i * 2) / 32768
-      sum += v * v
-    }
-    const rms = samples > 0 ? Math.sqrt(sum / samples) : 0
-    audioLevel = Math.min(1, Math.max(audioLevel * 0.65, rms * 2.8))
-
-    if (
-      !muted &&
-      audioProc?.stdin &&
-      !audioProc.stdin.destroyed &&
-      !audioProc.stdin.writableNeedDrain
-    ) {
-      audioProc.stdin.write(pcm)
-    }
-  },
+  audio: true,
+  onAudio: (pcm) => meter.push(pcm),
 })
+const player = createTuiAdapter(cart)
 
 const cartName =
   cart.meta.title ||
@@ -91,54 +43,35 @@ const cartName =
     .replace(/^[0-9a-f]{32}--/, '')
     .replace(/\.tic$/i, '')
 const cartAuthor = cart.meta.author
-
-const inline = supportsInline() ? inlineImages(process.stdout) : undefined
-const player = createTuiAdapter(cart, { display: inline })
-const PAD_KEYS = new Set(['up', 'down', 'left', 'right', 'z', 'x', 'a', 's'])
-let paused = false
-let lastExtraKey
-let lastExtraKeyAt = 0
 const fpsHistory = []
 
 const app = runApp({
   fps: 30,
   heldKeys: true,
-  output: inline?.output,
+  output: player.output,
   keys(key, frame) {
-    if (key.ctrl && key.base === 'p') {
-      paused = !paused
-      player.pause(paused)
-      return true
-    }
-    if (key.ctrl && key.base === 'm') {
-      muted = !muted
-      return true
-    }
     if (key.base === 'escape') {
       app.stop()
       return true
     }
-    if (!paused) {
-      const handled = player.handleKey(key, frame)
-      if (handled && !PAD_KEYS.has(key.base)) {
-        lastExtraKey = key.base
-        lastExtraKeyAt = performance.now()
-      }
-      return handled
+    if (key.ctrl && key.base === 'p') {
+      player.pause(!player.paused)
+      return true
     }
-    return false
+    if (key.ctrl && key.base === 'm') {
+      cart.setMuted(!cart.muted)
+      if (cart.muted) meter.reset()
+      return true
+    }
+    return player.handleKey(key, frame)
   },
   view(frame) {
-    inline?.begin()
     if (frame.fps > 0) {
       fpsHistory.push(frame.fps)
       if (fpsHistory.length > 48) fpsHistory.shift()
     }
-    if (paused || muted) audioLevel *= 0.8
-    if (lastExtraKey && performance.now() - lastExtraKeyAt > 400) {
-      lastExtraKey = undefined
-    }
 
+    const paused = player.paused
     const borderStyle = frame.styles.style(frame.theme.border)
     const titleStyle = frame.styles.style(frame.theme.primary)
     const mutedStyle = frame.theme.muted
@@ -166,7 +99,7 @@ const app = runApp({
         }),
         [0, 1],
       )
-      const rendererLabel = inline
+      const rendererLabel = player.usesInline
         ? 'OSC 1337'
         : frame.graphics || supportsKittyOverride()
           ? 'Kitty'
@@ -201,8 +134,8 @@ const app = runApp({
         frame,
         info.x + 8,
         row,
-        !audioProc ? 'Unavailable' : muted ? 'Muted' : '44.1kHz Stereo',
-        muted || !audioProc ? mutedStyle : frame.theme.success,
+        cart.muted ? 'Muted' : '44.1kHz Native',
+        cart.muted ? mutedStyle : frame.theme.success,
         info,
       )
 
@@ -236,21 +169,20 @@ const app = runApp({
         drawMeter(
           frame,
           { x: tele.x, y: tele.y + 6, columns: tele.columns, rows: 1 },
-          muted || paused ? 0 : audioLevel,
+          paused || cart.muted ? 0 : meter.level,
           { style: frame.theme.success, track: frame.theme.muted },
         )
       }
     }
 
-    // Right side: full solid handheld console component
     const screenRect = canShowConsoleShell(stage)
       ? drawConsoleShell(frame, stage, {
           title: cartName,
           fps: frame.fps,
-          muted,
-          hasAudio: Boolean(audioProc),
+          muted: cart.muted,
+          hasAudio: true,
           paused,
-          lastKey: lastExtraKey,
+          lastKey: player.lastKey,
         })
       : stage
 
@@ -276,7 +208,7 @@ const app = runApp({
       {
         keys: ['Ctrl+M'],
         action: 'mute',
-        description: muted ? 'unmute' : 'mute',
+        description: cart.muted ? 'unmute' : 'mute',
       },
       { keys: ['Esc'], action: 'quit', description: 'quit' },
     ])
@@ -292,5 +224,4 @@ try {
 } finally {
   app.stop()
   player.close()
-  stopAudio()
 }

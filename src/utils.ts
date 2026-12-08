@@ -1,4 +1,3 @@
-import { execFile } from 'node:child_process'
 import { homedir } from 'node:os'
 import { basename } from 'node:path'
 import { GifReader } from 'omggif'
@@ -51,13 +50,6 @@ export function fitRect(
     x: area.x + Math.floor((area.columns - columns) / 2),
     y: area.y + Math.floor((area.rows - rows) / 2),
   }
-}
-
-/** Check whether `ffplay` is available on PATH. */
-export function hasFfplay() {
-  return new Promise<boolean>((resolve) => {
-    execFile('ffplay', ['-version'], { timeout: 3000 }, (err) => resolve(!err))
-  })
 }
 
 /** Fetch binary content with timeout, retries, and optional byte limit. */

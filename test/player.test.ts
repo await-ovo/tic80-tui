@@ -2,12 +2,32 @@ import { describe, expect, it } from '@rstest/core'
 import { type Frame, type Key, createTestApp } from 'tui'
 import { createTuiAdapter } from '../src/adapters/vercel-tui/index.js'
 import {
+  inlineImages,
   isXtermJs,
   supportsInline,
   supportsKittyOverride,
 } from '../src/adapters/vercel-tui/iterm.js'
-import type { Cart } from '../src/runtime.js'
+import { canShowConsoleShell, drawConsoleShell } from '../src/console-shell.js'
+import type { Cart, Pixels } from '../src/runtime.js'
 import { decodeGifFirstFrame } from '../src/utils.js'
+
+function mockCart(overrides: Partial<Cart> = {}): Cart {
+  const pixels = Buffer.from([
+    255, 0, 0, 255, 255, 0, 0, 255, 0, 0, 255, 255, 0, 0, 255, 255,
+  ])
+  return {
+    frame: { rgba: pixels, width: 2, height: 2 },
+    meta: {},
+    muted: true,
+    done: new Promise(() => {}),
+    setGamepad() {},
+    setKeys() {},
+    setMuted() {},
+    pause() {},
+    close() {},
+    ...overrides,
+  }
+}
 
 describe('embedded player', () => {
   it('draws only in its viewport and maps gamepad and keyboard presses', () => {
@@ -19,9 +39,11 @@ describe('embedded player', () => {
     const cart: Cart = {
       frame: { rgba: pixels, width: 2, height: 2 },
       meta: {},
+      muted: true,
       done: new Promise(() => {}),
       setGamepad: (value) => inputs.push(value),
       setKeys: (codes) => keyBatches.push([...codes]),
+      setMuted() {},
       pause() {},
       close() {},
     }
@@ -113,5 +135,173 @@ describe('embedded player', () => {
     expect(decoded?.width).toBe(2)
     expect(decoded?.height).toBe(1)
     expect([...decoded!.rgba]).toEqual([255, 0, 0, 255, 0, 0, 255, 255])
+  })
+
+  it('tracks pause state, lastKey, and ignores ctrl/alt chords', () => {
+    const pauseCalls: boolean[] = []
+    const cart = mockCart({ pause: (v) => pauseCalls.push(v) })
+    const player = createTuiAdapter(cart, { renderer: 'blocks' })
+    const handled: boolean[] = []
+
+    const ui = createTestApp({
+      columns: 20,
+      rows: 8,
+      heldKeys: true,
+      view(frame: Frame) {
+        player.draw(frame, { x: 0, y: 0, columns: 20, rows: 8 })
+      },
+      keys(key: Key, frame: Frame) {
+        const ok = player.handleKey(key, frame)
+        handled.push(ok)
+        return ok
+      },
+    })
+
+    // Gamepad key does not populate lastKey
+    ui.press('z')
+    expect(player.lastKey).toBeUndefined()
+
+    // Non-gamepad keyboard key sets lastKey
+    ui.press('enter')
+    expect(player.lastKey).toBe('enter')
+
+    // Ctrl+P is ignored by adapter so host app can handle shortcuts
+    ui.press('ctrl+p')
+    expect(handled.at(-1)).toBe(false)
+
+    // Pausing clears lastKey and blocks further handleKey forwarding
+    player.pause(true)
+    expect(player.paused).toBe(true)
+    expect(player.lastKey).toBeUndefined()
+    expect(pauseCalls).toEqual([true])
+
+    ui.press('space')
+    expect(handled.at(-1)).toBe(false)
+    expect(player.lastKey).toBeUndefined()
+
+    player.pause(false)
+    expect(player.paused).toBe(false)
+    expect(pauseCalls).toEqual([true, false])
+  })
+
+  it('emits OSC 1337 inline images, deduplicates frames, respects backpressure, and clamps erase', () => {
+    const writes: string[] = []
+    const fakeStream = {
+      columns: 40,
+      rows: 20,
+      isTTY: true,
+      writableNeedDrain: false,
+      on() {
+        return this
+      },
+      off() {
+        return this
+      },
+      write(chunk: string | Uint8Array) {
+        writes.push(
+          typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString(),
+        )
+        return true
+      },
+    } as unknown as NodeJS.WriteStream
+
+    const inline = inlineImages(fakeStream)
+    const img1: Pixels = {
+      width: 2,
+      height: 2,
+      rgba: Buffer.alloc(16, 255),
+    }
+    const img2: Pixels = {
+      width: 2,
+      height: 2,
+      rgba: Buffer.alloc(16, 128),
+    }
+
+    // Pass-through when nothing placed
+    inline.output.write('hello')
+    expect(writes).toEqual(['hello'])
+    writes.length = 0
+
+    // First placement emits cell diff + OSC 1337 PNG sequence
+    inline.place({ x: 2, y: 3, columns: 10, rows: 5 }, img1)
+    inline.output.write('frame1')
+    expect(writes[0]).toBe('frame1')
+    expect(writes[1]).toContain(
+      '\x1b[4;3H\x1b]1337;File=inline=1;preserveAspectRatio=0;width=10;height=5:',
+    )
+    writes.length = 0
+
+    // Same rect + same image reference skips re-emitting PNG
+    inline.place({ x: 2, y: 3, columns: 10, rows: 5 }, img1)
+    inline.output.write('frame2')
+    expect(writes).toEqual(['frame2'])
+    writes.length = 0
+
+    // Backpressure drops redundant frame update at same rect
+    ;(
+      fakeStream as unknown as { writableNeedDrain: boolean }
+    ).writableNeedDrain = true
+    inline.place({ x: 2, y: 3, columns: 10, rows: 5 }, img2)
+    inline.output.write('frame3')
+    expect(writes).toEqual(['frame3'])
+    writes.length = 0
+    ;(
+      fakeStream as unknown as { writableNeedDrain: boolean }
+    ).writableNeedDrain = false
+
+    // Moving rect after terminal shrink clamps erase bounds to current stream size
+    ;(fakeStream as unknown as { columns: number }).columns = 6
+    ;(fakeStream as unknown as { rows: number }).rows = 5
+    inline.place({ x: 0, y: 0, columns: 4, rows: 2 }, img2)
+    inline.output.write('frame4')
+    // Previous rect was x=2, y=3, cols=10, rows=5; clamped to cols=4 (6-2), rows=2 (y=3,4)
+    expect(writes[0]).toBe('\x1b7\x1b[4;3H\x1b[4X\x1b[5;3H\x1b[4X\x1b8')
+    expect(writes[1]).toBe('frame4')
+    expect(writes[2]).toContain('\x1b]1337;File=inline=1')
+  })
+
+  it('checks console shell minimum dimensions and renders shell chrome with inner screen rect', () => {
+    expect(canShowConsoleShell({ x: 0, y: 0, columns: 57, rows: 24 })).toBe(
+      false,
+    )
+    expect(canShowConsoleShell({ x: 0, y: 0, columns: 58, rows: 23 })).toBe(
+      false,
+    )
+    expect(canShowConsoleShell({ x: 0, y: 0, columns: 58, rows: 24 })).toBe(
+      true,
+    )
+
+    let screenRect:
+      | { x: number; y: number; columns: number; rows: number }
+      | undefined
+    const ui = createTestApp({
+      columns: 80,
+      rows: 30,
+      view(frame: Frame) {
+        screenRect = drawConsoleShell(
+          frame,
+          { x: 0, y: 0, columns: 80, rows: 30 },
+          {
+            title: 'Celeste',
+            fps: 60,
+            muted: false,
+            hasAudio: true,
+            paused: false,
+            lastKey: 'enter',
+          },
+        )
+      },
+    })
+
+    const output = ui.screen().join('\n')
+    expect(output).toContain('TIC-80')
+    expect(output).toContain('POCKET')
+    expect(output).toContain('Celeste')
+    expect(output).toContain('Esc:MENU')
+    expect(output).toContain('♪ ON')
+    expect(output).toContain('⌨ ENTER')
+    expect(screenRect).toBeDefined()
+    expect(screenRect!.columns).toBeGreaterThanOrEqual(16)
+    expect(screenRect!.rows).toBeGreaterThanOrEqual(4)
   })
 })

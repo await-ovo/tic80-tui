@@ -14,6 +14,14 @@
   ],
   "type": "module",
   "license": "MIT",
+  "homepage": "https://github.com/await-ovo/tic80-tui#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/await-ovo/tic80-tui.git"
+  },
+  "bugs": {
+    "url": "https://github.com/await-ovo/tic80-tui/issues"
+  },
   "packageManager": "pnpm@12.26.0",
   "engines": {
     "node": ">=20.11"
@@ -29,34 +37,24 @@
   "bin": {
     "tic80-tui": "./dist/cli.js"
   },
-  "files": [
-    "dist",
-    "native",
-    "scripts/setup.mjs",
-    "README.md",
-    "LICENSE",
-    "prebuilt",
-    "NOTICE"
-  ],
+  "files": ["dist", "NOTICE"],
   "scripts": {
-    "build": "rslib build",
-    "setup": "node scripts/setup.mjs",
+    "build": "pnpm run build:js && pnpm run build:native",
+    "build:js": "rslib build",
+    "build:native": "node scripts/build-native.mjs",
     "test": "rstest run",
     "check": "tsc --noEmit",
     "lint": "biome check . --diagnostic-level=info --no-errors-on-unmatched --write",
     "lint:check": "biome check . --diagnostic-level=info --no-errors-on-unmatched",
-    "prepare": "husky",
-    "prepack": "pnpm run build"
+    "prepare": "husky || true",
+    "prepack": "pnpm run build:js"
   },
   "dependencies": {
     "cac": "^7.1.1",
     "env-paths": "^3.0.0",
-    "fflate": "^0.8.2",
     "omggif": "^1.0.10",
     "picocolors": "^1.1.1",
-    "pngjs": "^7.0.0"
-  },
-  "peerDependencies": {
+    "pngjs": "^7.0.0",
     "tui": "^0.3.0"
   },
   "devDependencies": {
@@ -68,9 +66,9 @@
     "@types/node": "^24.0.0",
     "@types/omggif": "^1.0.5",
     "@types/pngjs": "^6.0.5",
+    "fflate": "^0.8.2",
     "husky": "^9.1.7",
     "lint-staged": "^16.4.0",
-    "tui": "0.3.0",
     "typescript": "^5.9.0"
   },
   "lint-staged": {

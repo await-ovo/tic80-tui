@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="./assets/logo.png" width="451" alt="tic80-tui" />
+  <img src="https://raw.githubusercontent.com/await-ovo/tic80-tui/main/assets/logo.png" width="451" alt="tic80-tui" />
 </h1>
 
 <p align="center">
@@ -46,7 +46,7 @@
 └──────────────┘                  └───────┬───────┘
                                           │ stereo audio
                                           ▼
-                                       ffplay
+                                    native speaker (miniaudio)
 ```
 
 - **Game engine**: A tiny isolated C host loads your `.tic` cartridge into the upstream TIC-80 libretro core and produces video frames + stereo audio.
@@ -80,7 +80,7 @@ Use `←` / `→` (or `Tab`) to switch categories, `/` to search, and `Enter` to
 | **VS Code / Cursor (xterm.js)** | OSC 1337 inline images (native pixels) | Enable `terminal.integrated.enableImages` in settings (or pass `--renderer blocks`) |
 | **Other terminals / tmux** | Unicode half blocks (`▀`) | Works everywhere; force with `--renderer blocks` |
 
-Optional stereo audio uses `ffplay` (from `ffmpeg`) when available on `PATH`, or pass `--mute` for silent playback.
+Built-in stereo audio works out of the box with zero external dependencies (pass `--mute` for silent playback).
 
 ## Embed in a Vercel TUI app
 
@@ -88,27 +88,20 @@ Optional stereo audio uses `ffplay` (from `ffmpeg`) when available on `PATH`, or
 
 ```ts
 import { runApp, text } from 'tui'
-import {
-  createTuiAdapter,
-  inlineImages,
-  openCart,
-  supportsInline,
-} from 'tic80-tui'
+import { createTuiAdapter, openCart } from 'tic80-tui'
 
 const cart = await openCart('./game.tic')
-const inline = supportsInline() ? inlineImages(process.stdout) : undefined
-const player = createTuiAdapter(cart, { display: inline })
+const player = createTuiAdapter(cart)
 
 const app = runApp({
   fps: 30,
   heldKeys: true,
-  output: inline?.output,
+  output: player.output,
   keys(key, frame) {
     if (key.base === 'escape') { app.stop(); return true }
     return player.handleKey(key, frame)
   },
   view(frame) {
-    inline?.begin()
     player.draw(frame, { ...frame.rect, rows: frame.rect.rows - 1 })
     text(frame, 0, frame.rect.rows - 1, 'Esc to return')
   },
@@ -141,7 +134,6 @@ node examples/embedded.mjs <id|path> # or pass a library ID prefix / .tic path
 | `tic80-tui list [--path]` | List saved cartridge IDs and names (`-p` / `--path` prints full paths) |
 | `tic80-tui remove <id>` | Remove library copies of a cartridge |
 | `tic80-tui doctor` | Check runner, audio, display protocol, input, and library health |
-| `tic80-tui setup` | Download the libretro TIC-80 core and compile the native host locally |
 
 ## Contributing
 
@@ -154,6 +146,7 @@ Want to build from source, run tests, check environment variables, or open a PR?
 - [**TIC-80**](https://github.com/nesbox/TIC-80) by Vadim Grigoruk & contributors — The fantasy computer and vibrant community cartridge ecosystem.
 - [**libretro / RetroArch**](https://github.com/libretro/libretro-common) — Stable libretro ABI (`libretro.h`) and precompiled TIC-80 core builds.
 - [**Vercel TUI**](https://github.com/vercel-labs/tui) by Vercel Labs — Fast TypeScript terminal UI framework, Kitty graphics rendering, and held-key tracking.
+- [**miniaudio**](https://github.com/mackron/miniaudio) by David Reid — Single-header C audio playback library powering zero-dependency native sound.
 - **Community cartridge authors** — Every creator publishing free `.tic` games on [tic80.com](https://tic80.com/).
 
 ## License

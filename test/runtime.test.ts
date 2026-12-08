@@ -2,8 +2,51 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
-import { expect, it } from '@rstest/core'
-import { openCart } from '../src/runtime.js'
+import { describe, expect, it } from '@rstest/core'
+import { openCart, parseCartMetadata } from '../src/runtime.js'
+
+function makeTicCart(code: string) {
+  const buf = Buffer.from(code)
+  return Buffer.concat([Buffer.from([17, 0, 0, 0, 5, buf.length, 0, 0]), buf])
+}
+
+describe('parseCartMetadata', () => {
+  it('parses Lua, JavaScript, and Python header tags', () => {
+    const lua = parseCartMetadata(
+      makeTicCart(
+        [
+          '-- title: Star Runner',
+          '-- author: Jane',
+          '-- desc: Fast arcade',
+          '-- script: lua',
+          '-- input: gamepad',
+        ].join('\n'),
+      ),
+    )
+    expect(lua).toEqual({
+      title: 'Star Runner',
+      author: 'Jane',
+      desc: 'Fast arcade',
+      script: 'lua',
+      input: 'gamepad',
+    })
+
+    const js = parseCartMetadata(
+      makeTicCart('// title: JS Cart\n// script: js\n'),
+    )
+    expect(js).toEqual({ title: 'JS Cart', script: 'js' })
+
+    const py = parseCartMetadata(
+      makeTicCart('# title: Py Cart\n# author: Guido\n'),
+    )
+    expect(py).toEqual({ title: 'Py Cart', author: 'Guido' })
+  })
+
+  it('handles empty or truncated cartridge buffers safely', () => {
+    expect(parseCartMetadata(Buffer.alloc(0))).toEqual({})
+    expect(parseCartMetadata(Buffer.from([5, 200, 0, 0, 1, 2]))).toEqual({})
+  })
+})
 
 it('delivers a short button tap to a real cart and restores its persistent memory', async () => {
   const temp = await mkdtemp(join(tmpdir(), 'tic80-test-'))
@@ -85,6 +128,61 @@ it('forwards keyboard keys (Enter) and parses cartridge metadata', async () => {
       .not.toBe(initial)
   } finally {
     cart?.close()
+    await rm(temp, { recursive: true, force: true })
+  }
+})
+
+it('streams stereo PCM via onAudio, toggles mute, and pauses cleanly', async () => {
+  const temp = await mkdtemp(join(tmpdir(), 'tic80-audio-test-'))
+  const file = join(temp, 'audio.tic')
+  await writeFile(
+    file,
+    makeTicCart('local t=0\nfunction TIC() t=t+1 cls(t%16) end'),
+  )
+  const audioChunks: Buffer[] = []
+  let cart
+  try {
+    cart = await openCart(file, {
+      runner: resolve(
+        'prebuilt',
+        `${process.platform}-${process.arch}`,
+        'runner',
+      ),
+      saveDirectory: temp,
+      onAudio: (pcm) => audioChunks.push(pcm),
+    })
+    expect(cart.muted).toBe(true)
+    cart.setMuted(false)
+    expect(cart.muted).toBe(false)
+
+    await expect.poll(() => audioChunks.length).toBeGreaterThan(0)
+    expect(audioChunks[0].length).toBeGreaterThan(0)
+
+    cart.pause(true)
+    const frozen = Buffer.from(cart.frame.rgba)
+    await setTimeout(50)
+    expect(cart.frame.rgba.equals(frozen)).toBe(true)
+
+    cart.pause(false)
+    await expect.poll(() => cart!.frame.rgba.equals(frozen)).toBe(false)
+  } finally {
+    cart?.close()
+    await rm(temp, { recursive: true, force: true })
+  }
+})
+
+it('throws a clear error when the native runner binary is missing', async () => {
+  const temp = await mkdtemp(join(tmpdir(), 'tic80-missing-runner-'))
+  const file = join(temp, 'empty.tic')
+  await writeFile(file, makeTicCart('function TIC() cls(0) end'))
+  try {
+    await expect(
+      openCart(file, {
+        runner: join(temp, 'nonexistent-runner'),
+        saveDirectory: temp,
+      }),
+    ).rejects.toThrow('Missing TIC-80 runner')
+  } finally {
     await rm(temp, { recursive: true, force: true })
   }
 })

@@ -21,6 +21,8 @@ export interface CartMetadata {
 export interface PlayerOptions {
   runner?: string
   saveDirectory?: string
+  /** Enable built-in native stereo audio playback via miniaudio. */
+  audio?: boolean
   onAudio?: (stereoPcm: Buffer) => void
 }
 
@@ -61,11 +63,11 @@ export function parseCartMetadata(bytes: Buffer): CartMetadata {
   return meta
 }
 
-function encodeTick(gamepad: number, keys: number[]) {
+function encodeTick(gamepad: number, keys: number[], muted = false) {
   const buf = Buffer.alloc(TICK_PACKET_SIZE)
   buf[0] = gamepad & 255
   const count = Math.min(keys.length, MAX_KEYS)
-  buf[1] = count
+  buf[1] = count | (muted ? 0x80 : 0)
   for (let i = 0; i < count; i++) {
     buf.writeUInt16LE(keys[i] & 0xffff, 2 + i * 2)
   }
@@ -111,15 +113,21 @@ export async function openCart(path: string, options: PlayerOptions = {}) {
     `${createHash('sha256').update(bytes).digest('hex')}.sav`,
   )
   await access(runner).catch(() => {
-    throw new Error('Missing TIC-80 runner. Run tic80-tui setup first.')
+    throw new Error(
+      `Missing TIC-80 runner for ${process.platform}-${process.arch}. Reinstall tic80-tui or run \`pnpm run build\` in a source checkout.`,
+    )
   })
-  const child = spawn(
-    runner,
-    [path, options.onAudio ? 'audio' : 'mute', save],
-    {
-      stdio: ['pipe', 'pipe', 'pipe', options.onAudio ? 'pipe' : 'ignore'],
-    },
-  )
+  const audioMode =
+    options.audio && options.onAudio
+      ? 'both'
+      : options.audio
+        ? 'speaker'
+        : options.onAudio
+          ? 'pipe'
+          : 'mute'
+  const child = spawn(runner, [path, audioMode, save], {
+    stdio: ['pipe', 'pipe', 'pipe', options.onAudio ? 'pipe' : 'ignore'],
+  })
   const input = child.stdin!
   const output = child.stdout!
   let diagnostics = ''
@@ -127,6 +135,7 @@ export async function openCart(path: string, options: PlayerOptions = {}) {
   let mask = 0
   let pressed = 0
   let paused = false
+  let muted = !options.audio
   let closed = false
   let heldKeys = new Set<number>()
   const tappedKeys = new Set<number>()
@@ -176,7 +185,7 @@ export async function openCart(path: string, options: PlayerOptions = {}) {
         for (const k of heldKeys) {
           if (keys.length < MAX_KEYS && !tappedKeys.has(k)) keys.push(k)
         }
-        input.write(encodeTick(mask | pressed, keys))
+        input.write(encodeTick(mask | pressed, keys, muted))
         pressed = 0
         tappedKeys.clear()
       },
@@ -210,7 +219,7 @@ export async function openCart(path: string, options: PlayerOptions = {}) {
     if (latest) ready()
     schedule()
   })
-  input.write(encodeTick(0, []))
+  input.write(encodeTick(0, [], muted))
   const startup = setTimeout(
     () => terminate(new Error('Timed out waiting for the first frame')),
     15000,
@@ -245,6 +254,12 @@ export async function openCart(path: string, options: PlayerOptions = {}) {
         }
       }
       heldKeys = next
+    },
+    get muted() {
+      return muted
+    },
+    setMuted(value: boolean) {
+      muted = value
     },
     pause(value: boolean) {
       if (paused === value) return

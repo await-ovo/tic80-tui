@@ -41,7 +41,7 @@ jobs:
       - name: Build native TIC-80 runner
         env:
           TIC80_TARGET: ${{ matrix.target }}
-        run: node scripts/setup.mjs
+        run: pnpm run build:native
 
       - name: Smoke test native runner
         run: pnpm test
@@ -70,7 +70,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run lint:check
       - run: pnpm run check
-      - run: pnpm run build
+      - run: pnpm run build:js
 
       - uses: actions/download-artifact@v4
         with:

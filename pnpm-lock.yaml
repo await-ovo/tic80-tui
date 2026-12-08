@@ -191,9 +191,6 @@ importers:
       env-paths:
         specifier: ^3.0.0
         version: 3.0.0
-      fflate:
-        specifier: ^0.8.2
-        version: 0.8.4
       omggif:
         specifier: ^1.0.10
         version: 1.0.10
@@ -203,6 +200,9 @@ importers:
       pngjs:
         specifier: ^7.0.0
         version: 7.0.0
+      tui:
+        specifier: ^0.3.0
+        version: 0.3.0
     devDependencies:
       '@biomejs/biome':
         specifier: ^1.9.4
@@ -228,15 +228,15 @@ importers:
       '@types/pngjs':
         specifier: ^6.0.5
         version: 6.0.5
+      fflate:
+        specifier: ^0.8.2
+        version: 0.8.4
       husky:
         specifier: ^9.1.7
         version: 9.1.7
       lint-staged:
         specifier: ^16.4.0
         version: 16.4.0
-      tui:
-        specifier: 0.3.0
-        version: 0.3.0
       typescript:
         specifier: ^5.9.0
         version: 5.9.3

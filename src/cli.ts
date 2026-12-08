@@ -1,8 +1,6 @@
 #!/usr/bin/env node
-import { execFileSync } from 'node:child_process'
 import { access } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
 import { cac } from 'cac'
 import pc from 'picocolors'
 import {
@@ -20,7 +18,7 @@ import {
 } from './carts.js'
 import { type PlayOptions, type RendererMode, playCart } from './play.js'
 import { defaultRunner } from './runtime.js'
-import { cleanCartName, hasFfplay, prettyPath } from './utils.js'
+import { cleanCartName, prettyPath } from './utils.js'
 
 const pkg = createRequire(import.meta.url)('../package.json') as {
   version: string
@@ -167,25 +165,14 @@ cli.command('remove <id>', 'Remove a library copy').action((id: string) =>
   }),
 )
 
-cli.command('setup', 'Prepare the native TIC-80 runner').action(() =>
-  run(() => {
-    execFileSync(
-      process.execPath,
-      [join(import.meta.dirname, '../scripts/setup.mjs')],
-      { stdio: 'inherit' },
-    )
-  }),
-)
-
 cli.command('doctor', 'Report runtime and terminal capabilities').action(() =>
   run(async () => {
     const runner = process.env.TIC80_RUNNER ?? defaultRunner
-    const [present, audioReady, carts] = await Promise.all([
+    const [present, carts] = await Promise.all([
       access(runner).then(
         () => true,
         () => false,
       ),
-      hasFfplay(),
       listCarts().catch(() => []),
     ])
     const nativeKitty =
@@ -213,14 +200,14 @@ cli.command('doctor', 'Report runtime and terminal capabilities').action(() =>
           label: 'Runner',
           value: present
             ? prettyPath(runner)
-            : red('missing (run tic80-tui setup)'),
+            : red(
+                `missing for ${process.platform}-${process.arch} (reinstall or run pnpm run build)`,
+              ),
         },
         {
-          icon: audioReady ? green('✔') : yellow('▲'),
+          icon: green('✔'),
           label: 'Audio',
-          value: audioReady
-            ? 'ffplay detected (44.1 kHz stereo)'
-            : yellow('muted (install ffmpeg for audio)'),
+          value: 'Built-in native audio (miniaudio, 44.1 kHz stereo)',
         },
         {
           icon: hasHiRes ? green('✔') : yellow('▲'),

@@ -52,7 +52,7 @@ export function inlineImages(stream: NodeJS.WriteStream) {
   type Placement = { rect: Rect; image: Pixels }
   let previous: Placement | undefined
   let next: Placement | undefined
-  let pending = false
+  let hasNext = false
   const cursor = (x: number, y: number) => `\x1b[${y + 1};${x + 1}H`
   const output: TerminalOutput = {
     get columns() {
@@ -67,9 +67,11 @@ export function inlineImages(stream: NodeJS.WriteStream) {
     on: (event, fn) => stream.on(event, fn),
     off: (event, fn) => stream.off(event, fn),
     write(bytes) {
-      if (!pending) return stream.write(bytes)
-      pending = false
-      const moved = !sameRect(next?.rect, previous?.rect)
+      if (!hasNext && !previous) return stream.write(bytes)
+      const target = hasNext ? next : undefined
+      hasNext = false
+      next = undefined
+      const moved = !sameRect(target?.rect, previous?.rect)
       if (previous && moved) {
         const r = previous.rect
         const maxRows = Math.min(stream.rows, r.y + r.rows)
@@ -83,10 +85,10 @@ export function inlineImages(stream: NodeJS.WriteStream) {
         }
       }
       stream.write(bytes)
-      if (next && (moved || previous?.image !== next.image)) {
+      if (target && (moved || previous?.image !== target.image)) {
         // Drop redundant frames under backpressure instead of flooding the terminal buffer.
         if (!moved && stream.writableNeedDrain) return
-        const { rect, image } = next
+        const { rect, image } = target
         const png = PNG.sync.write(
           { width: image.width, height: image.height, data: image.rgba } as PNG,
           { deflateLevel: 1, filterType: 0 },
@@ -95,16 +97,18 @@ export function inlineImages(stream: NodeJS.WriteStream) {
           `\x1b7${cursor(rect.x, rect.y)}\x1b]1337;File=inline=1;preserveAspectRatio=0;width=${rect.columns};height=${rect.rows}:${png.toString('base64')}\x07\x1b8`,
         )
       }
-      previous = next
+      previous = target
     },
   }
   return {
     output,
+    /** Optional frame boundary hook (no longer required for single-viewport callers). */
     begin() {
-      pending = true
+      hasNext = false
       next = undefined
     },
     place(rect: Rect, image: Pixels) {
+      hasNext = true
       next = { rect, image }
     },
   }

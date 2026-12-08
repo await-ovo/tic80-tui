@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="./assets/logo.png" width="451" alt="tic80-tui" />
+  <img src="https://raw.githubusercontent.com/await-ovo/tic80-tui/main/assets/logo.png" width="451" alt="tic80-tui" />
 </h1>
 
 <p align="center">
@@ -37,7 +37,7 @@
 └──────────────┘                └───────┬───────┘
                                         │ 立体声音频
                                         ▼
-                                     ffplay
+                                   原生声卡输出 (miniaudio)
 ```
 
 - **游戏引擎**：一个极简的独立 C 进程加载 `.tic` 卡带并运行上游 TIC-80 核心，持续输出画面帧与立体声音频。
@@ -71,7 +71,7 @@ npx tic80-tui browse
 | **VS Code / Cursor (xterm.js)** | OSC 1337 内联图片（原生像素） | 需在编辑器设置中开启 `terminal.integrated.enableImages`（否则可传 `--renderer blocks`） |
 | **其他终端 / tmux** | Unicode 半块字符（`▀`） | 全终端通用兜底；也可通过 `--renderer blocks` 强制开启 |
 
-音频播放依赖系统 `PATH` 中的 `ffplay`（随 `ffmpeg` 安装），未安装时自动静音，也可通过 `--mute` 手动关闭。
+内置原生立体声音频开箱即用，无需安装任何外部播放器（可通过 `--mute` 关闭声音）。
 
 ## 嵌入到 Vercel TUI 应用
 
@@ -79,27 +79,20 @@ npx tic80-tui browse
 
 ```ts
 import { runApp, text } from 'tui'
-import {
-  createTuiAdapter,
-  inlineImages,
-  openCart,
-  supportsInline,
-} from 'tic80-tui'
+import { createTuiAdapter, openCart } from 'tic80-tui'
 
 const cart = await openCart('./game.tic')
-const inline = supportsInline() ? inlineImages(process.stdout) : undefined
-const player = createTuiAdapter(cart, { display: inline })
+const player = createTuiAdapter(cart)
 
 const app = runApp({
   fps: 30,
   heldKeys: true,
-  output: inline?.output,
+  output: player.output,
   keys(key, frame) {
     if (key.base === 'escape') { app.stop(); return true }
     return player.handleKey(key, frame)
   },
   view(frame) {
-    inline?.begin()
     player.draw(frame, { ...frame.rect, rows: frame.rect.rows - 1 })
     text(frame, 0, frame.rect.rows - 1, 'Esc to return')
   },
@@ -132,7 +125,6 @@ node examples/embedded.mjs <id|path> # 或指定短 ID / 本地 .tic 路径
 | `tic80-tui list [--path]` | 列出本地已保存的卡带（加 `-p` / `--path` 显示完整路径） |
 | `tic80-tui remove <id>` | 从本地库删除指定卡带 |
 | `tic80-tui doctor` | 体检当前环境的 runner、音频、终端图形协议、输入与本地库状态 |
-| `tic80-tui setup` | 下载上游 TIC-80 libretro 核心并在本机编译原生宿主 |
 
 ## 参与贡献
 
@@ -145,6 +137,7 @@ node examples/embedded.mjs <id|path> # 或指定短 ID / 本地 .tic 路径
 - [**TIC-80**](https://github.com/nesbox/TIC-80)（Vadim Grigoruk 与社区贡献者）— 极富创造力的幻想主机与社区卡带生态。
 - [**libretro / RetroArch**](https://github.com/libretro/libretro-common) — 稳定的 libretro ABI（`libretro.h`）与跨平台预编译核心构建服务。
 - [**Vercel TUI**](https://github.com/vercel-labs/tui)（Vercel Labs）— 现代 TypeScript 终端 UI 框架、Kitty 图形协议渲染与长按按键追踪能力。
+- [**miniaudio**](https://github.com/mackron/miniaudio)（David Reid）— 单头文件 C 音频库，提供零外部依赖的原生立体声播放。
 - **社区游戏作者** — 所有在 [tic80.com](https://tic80.com/) 分享免费 `.tic` 作品的创作者们。
 
 ## 开源协议

@@ -1,4 +1,5 @@
 tic80-tui is an independent frontend. TIC-80 is developed by the TIC-80 contributors (https://github.com/nesbox/TIC-80).
 The libretro ABI header comes from libretro/libretro-common, with its license included in native/vendor/libretro.h.
+Native audio playback uses miniaudio (https://miniaud.io, MIT-0 / Public Domain), vendored in native/vendor/miniaudio.h.
 Local setup downloads a platform-specific TIC-80 core from https://buildbot.libretro.com; native/vendor/TIC-80-LICENSE is included for distributions that bundle a prebuilt core binary.
 Upstream core and its bundled language runtimes retain their respective licenses.

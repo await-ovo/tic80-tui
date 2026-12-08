@@ -6,13 +6,18 @@ export {
   type Pixels,
   type PlayerOptions,
 } from './runtime.js'
-export { createTuiAdapter, type Display } from './adapters/vercel-tui/index.js'
+export {
+  createTuiAdapter,
+  type Display,
+  type TuiAdapterOptions,
+} from './adapters/vercel-tui/index.js'
 export {
   inlineImages,
   isXtermJs,
   supportsInline,
   supportsKittyOverride,
 } from './adapters/vercel-tui/iterm.js'
+export { type AudioMeter, createAudioMeter } from './audio.js'
 export {
   type ConsoleShellState,
   canShowConsoleShell,
