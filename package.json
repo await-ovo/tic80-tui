@@ -1,0 +1,79 @@
+{
+  "name": "tic80-tui",
+  "version": "0.1.0",
+  "description": "Play TIC-80 cartridges in a terminal or embed them in a Vercel TUI app",
+  "keywords": [
+    "tic-80",
+    "tic80",
+    "vercel-tui",
+    "tui",
+    "terminal",
+    "libretro",
+    "fantasy-console",
+    "retro-gaming"
+  ],
+  "type": "module",
+  "license": "MIT",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "os": ["darwin", "linux"],
+  "cpu": ["arm64", "x64"],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "tic80-tui": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "native",
+    "scripts/setup.mjs",
+    "README.md",
+    "LICENSE",
+    "prebuilt",
+    "NOTICE"
+  ],
+  "scripts": {
+    "build": "rslib build",
+    "setup": "node scripts/setup.mjs",
+    "test": "rstest run",
+    "check": "tsc --noEmit",
+    "lint": "biome check . --diagnostic-level=info --no-errors-on-unmatched --write",
+    "lint:check": "biome check . --diagnostic-level=info --no-errors-on-unmatched",
+    "prepare": "husky",
+    "prepack": "pnpm run build"
+  },
+  "dependencies": {
+    "cac": "^7.1.1",
+    "env-paths": "^3.0.0",
+    "fflate": "^0.8.2",
+    "omggif": "^1.0.10",
+    "picocolors": "^1.1.1",
+    "pngjs": "^7.0.0"
+  },
+  "peerDependencies": {
+    "tui": "^0.3.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@rslib/core": "1.1.1",
+    "@rstest/core": "0.12.6",
+    "@types/node": "^24.0.0",
+    "@types/omggif": "^1.0.5",
+    "@types/pngjs": "^6.0.5",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.4.0",
+    "tui": "0.3.0",
+    "typescript": "^5.9.0"
+  },
+  "lint-staged": {
+    "*.{js,ts,mjs,cjs,json}": "biome check --write --no-errors-on-unmatched"
+  }
+}

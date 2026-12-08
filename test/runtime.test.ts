@@ -1,0 +1,90 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { setTimeout } from 'node:timers/promises'
+import { expect, it } from '@rstest/core'
+import { openCart } from '../src/runtime.js'
+
+it('delivers a short button tap to a real cart and restores its persistent memory', async () => {
+  const temp = await mkdtemp(join(tmpdir(), 'tic80-test-'))
+  const file = join(temp, 'probe.tic')
+  const code = Buffer.from(
+    'function TIC() if btnp(4) then pmem(0,1) end cls(pmem(0)+1) end',
+  )
+  // A default palette chunk and a Lua code chunk form the entire test cartridge.
+  await writeFile(
+    file,
+    Buffer.concat([Buffer.from([17, 0, 0, 0, 5, code.length, 0, 0]), code]),
+  )
+  const opts = {
+    runner: resolve(
+      'prebuilt',
+      `${process.platform}-${process.arch}`,
+      'runner',
+    ),
+    saveDirectory: temp,
+  }
+  let cart
+  try {
+    cart = await openCart(file, opts)
+    const initial = cart.frame.rgba.subarray(0, 4).toString('hex')
+    cart.setGamepad(16)
+    cart.setGamepad(0)
+    await expect
+      .poll(() => cart!.frame.rgba.subarray(0, 4).toString('hex'))
+      .not.toBe(initial)
+    const after = cart.frame.rgba.subarray(0, 4).toString('hex')
+    cart.close()
+    cart = await openCart(file, opts)
+    await setTimeout(40)
+    expect(cart.frame.rgba.subarray(0, 4).toString('hex')).toBe(after)
+  } finally {
+    cart?.close()
+    await rm(temp, { recursive: true, force: true })
+  }
+})
+
+it('forwards keyboard keys (Enter) and parses cartridge metadata', async () => {
+  const temp = await mkdtemp(join(tmpdir(), 'tic80-kbd-test-'))
+  const file = join(temp, 'kbd.tic')
+  const code = Buffer.from(
+    [
+      '-- title: Keyboard Probe',
+      '-- author: test-suite',
+      '-- input: keyboard',
+      'local hit=0',
+      'function TIC() if keyp(50) then hit=1 end cls(hit+1) end',
+    ].join('\n'),
+  )
+  await writeFile(
+    file,
+    Buffer.concat([Buffer.from([17, 0, 0, 0, 5, code.length, 0, 0]), code]),
+  )
+  const opts = {
+    runner: resolve(
+      'prebuilt',
+      `${process.platform}-${process.arch}`,
+      'runner',
+    ),
+    saveDirectory: temp,
+  }
+  let cart
+  try {
+    cart = await openCart(file, opts)
+    expect(cart.meta).toEqual({
+      title: 'Keyboard Probe',
+      author: 'test-suite',
+      input: 'keyboard',
+    })
+    const initial = cart.frame.rgba.subarray(0, 4).toString('hex')
+    // RETROK_RETURN = 13 -> TIC-80 key(50)
+    cart.setKeys([13])
+    cart.setKeys([])
+    await expect
+      .poll(() => cart!.frame.rgba.subarray(0, 4).toString('hex'))
+      .not.toBe(initial)
+  } finally {
+    cart?.close()
+    await rm(temp, { recursive: true, force: true })
+  }
+})
