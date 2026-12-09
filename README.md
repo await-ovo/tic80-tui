@@ -28,8 +28,9 @@
 
 ---
 
+
 <p align="center">
-  <video src="https://github.com/user-attachments/assets/8b57c4d1-e6eb-471a-9584-d5293700004e" width="640" controls></video>
+  <video src="https://github.com/user-attachments/assets/5fcf6aa0-d3a5-4466-a2ec-f976a1089dbe" width="640" controls></video>
 </p>
 
 ## Features
