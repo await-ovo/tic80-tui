@@ -7,6 +7,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/await-ovo/tic80-tui/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/await-ovo/tic80-tui/ci.yml?branch=main&style=flat-square&label=CI&logo=githubactions&logoColor=white" alt="CI" /></a>
   <img src="https://img.shields.io/badge/node-%3E%3D20.11-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js >= 20.11" />
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-0ea5e9?style=flat-square" alt="Platforms: macOS | Linux" />
   <img src="https://img.shields.io/badge/UI-Vercel%20TUI-000000?style=flat-square&logo=vercel&logoColor=white" alt="Powered by Vercel TUI" />
@@ -17,17 +18,7 @@
   <strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a>
 </p>
 
-<p align="center">
-  <a href="#features">Features</a> ·
-  <a href="#how-it-works">How it works</a> ·
-  <a href="#quick-start">Quick start</a> ·
-  <a href="#embed-in-a-vercel-tui-app">Embed SDK</a> ·
-  <a href="#commands">Commands</a> ·
-  <a href="#credits">Credits</a>
-</p>
-
 ---
-
 
 <p align="center">
   <video src="https://github.com/user-attachments/assets/5fcf6aa0-d3a5-4466-a2ec-f976a1089dbe" width="640" controls></video>

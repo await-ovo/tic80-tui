@@ -7,6 +7,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/await-ovo/tic80-tui/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/await-ovo/tic80-tui/ci.yml?branch=main&style=flat-square&label=CI&logo=githubactions&logoColor=white" alt="CI" /></a>
   <img src="https://img.shields.io/badge/node-%3E%3D20.11-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js >= 20.11" />
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-0ea5e9?style=flat-square" alt="支持平台: macOS | Linux" />
   <img src="https://img.shields.io/badge/UI-Vercel%20TUI-000000?style=flat-square&logo=vercel&logoColor=white" alt="基于 Vercel TUI" />
