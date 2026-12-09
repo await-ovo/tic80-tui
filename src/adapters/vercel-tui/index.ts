@@ -5,6 +5,7 @@ import {
   type TerminalOutput,
   createImage,
   drawImage,
+  updateImage,
 } from 'tui'
 import type { Cart, Pixels } from '../../runtime.js'
 import { fitRect } from '../../utils.js'
@@ -143,9 +144,11 @@ export function createTuiAdapter(cart: Cart, options: TuiAdapterOptions = {}) {
         return
       }
       if (last !== pixels) {
-        const current = createImage(pixels.rgba, pixels.width, pixels.height)
-        if (image) current.id = image.id // replace the same Kitty resource as frames change
-        image = current
+        if (image) {
+          updateImage(image, pixels.rgba, pixels.width, pixels.height)
+        } else {
+          image = createImage(pixels.rgba, pixels.width, pixels.height)
+        }
         last = pixels
       }
       const useKitty = !useBlocks && (frame.graphics || supportsKittyOverride())

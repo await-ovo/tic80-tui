@@ -201,8 +201,8 @@ importers:
         specifier: ^7.0.0
         version: 7.0.0
       tui:
-        specifier: ^0.3.0
-        version: 0.3.0
+        specifier: ^0.4.1
+        version: 0.4.1
     devDependencies:
       '@biomejs/biome':
         specifier: ^1.9.4
@@ -983,8 +983,8 @@ packages:
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
 
-  tui@0.3.0:
-    resolution: {integrity: sha512-FOJXyJvkjDFgKmO/daNAp5b10CKjtYCLFXDMNbtuOfRe6MaSbNRsE6Jo6mMY0XqKFmoNFFa77vf63AISVSYIcQ==}
+  tui@0.4.1:
+    resolution: {integrity: sha512-GupKS3ViU7dPO8k+rV0+nrwsCUrPJswAcKqH2LC94c5IP7ftbh6Ux8GLkk2mwZftgmDf0KcefcuGUQV9Bvkzbw==}
     engines: {node: '>=24'}
     hasBin: true
 
@@ -1683,7 +1683,7 @@ snapshots:
   tslib@2.9.1:
     optional: true
 
-  tui@0.3.0: {}
+  tui@0.4.1: {}
 
   typescript@5.9.3: {}
 

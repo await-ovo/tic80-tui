@@ -1,2 +1,4 @@
 allowBuilds:
   '@biomejs/biome': true
+minimumReleaseAgeExclude:
+  - tui@0.4.1

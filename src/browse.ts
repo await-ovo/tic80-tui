@@ -11,6 +11,7 @@ import {
   runApp,
   split,
   text,
+  updateImage,
 } from 'tui'
 import {
   inlineImages,
@@ -541,13 +542,20 @@ async function runBrowserView(
                   inline.place(imgRect, activeCoverPixels)
                 } else {
                   if (tuiImageSource !== activeCoverPixels) {
-                    const nextImg = createImage(
-                      activeCoverPixels.rgba,
-                      activeCoverPixels.width,
-                      activeCoverPixels.height,
-                    )
-                    if (tuiImage) nextImg.id = tuiImage.id
-                    tuiImage = nextImg
+                    if (tuiImage) {
+                      updateImage(
+                        tuiImage,
+                        activeCoverPixels.rgba,
+                        activeCoverPixels.width,
+                        activeCoverPixels.height,
+                      )
+                    } else {
+                      tuiImage = createImage(
+                        activeCoverPixels.rgba,
+                        activeCoverPixels.width,
+                        activeCoverPixels.height,
+                      )
+                    }
                     tuiImageSource = activeCoverPixels
                   }
                   const useKitty =
