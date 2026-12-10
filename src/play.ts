@@ -131,7 +131,9 @@ export async function playCart(path: string, options: PlayOptions = {}) {
               frame.theme.heading,
               inner,
             )
-            if (author) {
+            const actionRows = audioEnabled ? 4 : 3
+            const showAuthor = Boolean(author) && inner.rows >= actionRows + 3
+            if (showAuthor && author) {
               const by = `by ${author}`
               text(
                 frame,
@@ -143,7 +145,7 @@ export async function playCart(path: string, options: PlayOptions = {}) {
                 inner,
               )
             }
-            y++
+            if (inner.rows - (y - inner.y) > actionRows) y++
             text(frame, inner.x, y, ' Esc ', keyBadge, inner)
             text(frame, inner.x + 7, y++, 'Resume game', undefined, inner)
             text(frame, inner.x, y, '  C  ', keyBadge, inner)

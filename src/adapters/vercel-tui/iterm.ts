@@ -81,7 +81,9 @@ export function inlineImages(stream: NodeJS.WriteStream) {
           for (let y = Math.max(0, r.y); y < maxRows; y++) {
             erase += `${cursor(r.x, y)}\x1b[${cols}X`
           }
-          if (erase) stream.write(`\x1b7${erase}\x1b8`)
+          // Reset SGR inside save/restore so ECH (`\x1b[NX`) erases with the default
+          // terminal background instead of leaking the previous frame's trailing color.
+          if (erase) stream.write(`\x1b7\x1b[0m${erase}\x1b8`)
         }
       }
       stream.write(bytes)

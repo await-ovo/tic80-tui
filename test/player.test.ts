@@ -255,7 +255,7 @@ describe('embedded player', () => {
     inline.place({ x: 0, y: 0, columns: 4, rows: 2 }, img2)
     inline.output.write('frame4')
     // Previous rect was x=2, y=3, cols=10, rows=5; clamped to cols=4 (6-2), rows=2 (y=3,4)
-    expect(writes[0]).toBe('\x1b7\x1b[4;3H\x1b[4X\x1b[5;3H\x1b[4X\x1b8')
+    expect(writes[0]).toBe('\x1b7\x1b[0m\x1b[4;3H\x1b[4X\x1b[5;3H\x1b[4X\x1b8')
     expect(writes[1]).toBe('frame4')
     expect(writes[2]).toContain('\x1b]1337;File=inline=1')
   })
