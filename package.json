@@ -1,6 +1,6 @@
 {
   "name": "tic80-tui",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Play TIC-80 cartridges in a terminal or embed them in a Vercel TUI app",
   "keywords": [
     "tic-80",
