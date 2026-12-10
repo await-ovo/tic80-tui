@@ -20,9 +20,16 @@ import { type PlayOptions, type RendererMode, playCart } from './play.js'
 import { defaultRunner } from './runtime.js'
 import { cleanCartName, prettyPath } from './utils.js'
 
-const pkg = createRequire(import.meta.url)('../package.json') as {
-  version: string
-}
+declare const __TIC80_TUI_VERSION__: string | undefined
+
+const version =
+  typeof __TIC80_TUI_VERSION__ === 'string'
+    ? __TIC80_TUI_VERSION__
+    : (
+        createRequire(import.meta.url)('../package.json') as {
+          version: string
+        }
+      ).version
 const { bold, cyan, dim, green, red, yellow } = pc
 const RENDERERS = new Set<RendererMode>(['auto', 'image', 'iterm', 'blocks'])
 
@@ -193,7 +200,7 @@ cli.command('doctor', 'Report runtime and terminal capabilities').action(() =>
               : 'Half blocks fallback (use Ghostty / Kitty / Rex / iTerm2 for native pixels)'
 
     printCard(
-      `tic80-tui doctor  v${pkg.version}`,
+      `tic80-tui doctor  v${version}`,
       [
         {
           icon: present ? green('✔') : red('✖'),
@@ -232,7 +239,7 @@ cli.command('doctor', 'Report runtime and terminal capabilities').action(() =>
 )
 
 cli.help()
-cli.version(pkg.version)
+cli.version(version)
 
 try {
   cli.parse()

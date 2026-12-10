@@ -23,7 +23,7 @@ jobs:
           - target: darwin-x64
             runner: macos-15-intel
           - target: linux-x64
-            runner: ubuntu-latest
+            runner: ubuntu-22.04
           - target: linux-arm64
             runner: ubuntu-24.04-arm
     steps:
@@ -36,6 +36,8 @@ jobs:
           node-version: 22
           cache: pnpm
 
+      - uses: oven-sh/setup-bun@v2
+
       - run: pnpm install --frozen-lockfile
 
       - name: Build native TIC-80 runner
@@ -46,10 +48,28 @@ jobs:
       - name: Smoke test native runner
         run: pnpm test
 
+      - name: Build standalone binary
+        env:
+          TIC80_TARGET: ${{ matrix.target }}
+        run: pnpm run build:standalone
+
+      - name: Smoke test standalone binary
+        run: |
+          ./release/${{ matrix.target }}/tic80-tui --version
+          ./release/${{ matrix.target }}/tic80-tui doctor
+
       - uses: actions/upload-artifact@v4
         with:
           name: prebuilt-${{ matrix.target }}
           path: prebuilt/${{ matrix.target }}
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: standalone-${{ matrix.target }}
+          path: |
+            release/tic80-tui-${{ matrix.target }}.tar.gz
+            release/tic80-tui-${{ matrix.target }}.tar.gz.sha256
           if-no-files-found: error
 
   publish:
@@ -97,8 +117,23 @@ jobs:
       - name: Publish main package (OIDC Trusted Publishing)
         run: npm publish --provenance --access public
 
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: standalone-*
+          path: release
+          merge-multiple: true
+
+      - name: Assemble standalone checksums
+        run: |
+          cat release/*.sha256 | sort -k2 > release/checksums.txt
+          cat release/checksums.txt
+
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" --generate-notes
+        run: >
+          gh release create "${GITHUB_REF_NAME}"
+          release/tic80-tui-*.tar.gz
+          release/checksums.txt
+          --generate-notes

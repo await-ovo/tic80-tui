@@ -42,6 +42,7 @@
     "build": "pnpm run build:js && pnpm run build:native",
     "build:js": "rslib build",
     "build:native": "node scripts/build-native.mjs",
+    "build:standalone": "node scripts/build-standalone.mjs",
     "test": "rstest run",
     "check": "tsc --noEmit",
     "lint": "biome check . --diagnostic-level=info --no-errors-on-unmatched --write",

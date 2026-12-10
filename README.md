@@ -50,6 +50,17 @@
 
 ## Quick start
 
+### Standalone binary (no Node.js required)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/await-ovo/tic80-tui/main/install.sh | sh
+tic80-tui browse
+```
+
+Prefer manual installation? Grab a prebuilt `.tar.gz` archive (macOS & Linux, `arm64`/`x64`) from [GitHub Releases](https://github.com/await-ovo/tic80-tui/releases), extract it, and run `./tic80-tui`.
+
+### Or run directly with `npx` (Node.js >= 20.11)
+
 ```sh
 npx tic80-tui browse
 ```

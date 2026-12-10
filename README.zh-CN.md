@@ -50,6 +50,17 @@
 
 ## 快速开始
 
+### 独立二进制安装（无需 Node.js）
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/await-ovo/tic80-tui/main/install.sh | sh
+tic80-tui browse
+```
+
+如果不习惯用安装脚本，也可以直接去 [GitHub Releases](https://github.com/await-ovo/tic80-tui/releases) 下载对应平台（macOS / Linux，`arm64` / `x64`）的 `.tar.gz` 压缩包，解压后直接运行 `./tic80-tui`。
+
+### 或使用 `npx` 免安装体验（Node.js >= 20.11）
+
 ```sh
 npx tic80-tui browse
 ```

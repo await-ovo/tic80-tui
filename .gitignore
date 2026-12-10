@@ -5,4 +5,5 @@ coverage/
 .DS_Store
 .local/
 npm/
+release/
 *.tgz

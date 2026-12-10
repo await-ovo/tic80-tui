@@ -1,9 +1,20 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 import { describe, expect, it } from '@rstest/core'
-import { openCart, parseCartMetadata } from '../src/runtime.js'
+import {
+  openCart,
+  parseCartMetadata,
+  resolveDefaultRunner,
+} from '../src/runtime.js'
 
 function makeTicCart(code: string) {
   const buf = Buffer.from(code)
@@ -187,4 +198,47 @@ it('throws a clear error when the native runner binary is missing', async () => 
   } finally {
     await rm(temp, { recursive: true, force: true })
   }
+})
+
+describe('resolveDefaultRunner', () => {
+  it('resolves sibling runner next to a symlinked standalone binary', async () => {
+    const temp = await mkdtemp(join(tmpdir(), 'tic80-standalone-resolve-'))
+    try {
+      const installDir = join(temp, 'install')
+      const binDir = join(temp, 'bin')
+      await mkdir(installDir, { recursive: true })
+      await mkdir(binDir, { recursive: true })
+
+      const binary = join(installDir, 'tic80-tui')
+      const runner = join(installDir, 'runner')
+      const coreLib = join(
+        installDir,
+        `tic80_libretro.${process.platform === 'darwin' ? 'dylib' : 'so'}`,
+      )
+      await writeFile(binary, '')
+      await writeFile(runner, '')
+      await writeFile(coreLib, '')
+
+      const linkedBinary = join(binDir, 'tic80-tui')
+      await symlink(binary, linkedBinary)
+
+      expect(resolveDefaultRunner(linkedBinary)).toBe(await realpath(runner))
+    } finally {
+      await rm(temp, { recursive: true, force: true })
+    }
+  })
+
+  it('ignores an unrelated sibling runner when the libretro core is absent', async () => {
+    const temp = await mkdtemp(join(tmpdir(), 'tic80-unrelated-runner-'))
+    try {
+      const binary = join(temp, 'node')
+      const unrelatedRunner = join(temp, 'runner')
+      await writeFile(binary, '')
+      await writeFile(unrelatedRunner, '')
+
+      expect(resolveDefaultRunner(binary)).not.toBe(unrelatedRunner)
+    } finally {
+      await rm(temp, { recursive: true, force: true })
+    }
+  })
 })

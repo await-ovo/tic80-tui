@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { existsSync, realpathSync } from 'node:fs'
 import { access, mkdir, readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
@@ -82,10 +83,22 @@ const localRunner = join(
 
 /**
  * Resolve the platform-specific native runner binary:
- * 1. Installed optional platform package (`@tic80-tui/<platform>-<arch>`)
- * 2. Local checkout / `tic80-tui setup` build (`prebuilt/<platform>-<arch>/runner`)
+ * 1. Standalone binary sibling (`<realpath(execPath)>/runner` + libretro core)
+ * 2. Installed optional platform package (`@tic80-tui/<platform>-<arch>`)
+ * 3. Local checkout / `tic80-tui setup` build (`prebuilt/<platform>-<arch>/runner`)
  */
-export function resolveDefaultRunner() {
+export function resolveDefaultRunner(execPath = process.execPath) {
+  try {
+    const execDir = dirname(realpathSync(execPath))
+    const siblingRunner = join(execDir, 'runner')
+    const coreLib = join(
+      execDir,
+      `tic80_libretro.${process.platform === 'darwin' ? 'dylib' : 'so'}`,
+    )
+    if (existsSync(siblingRunner) && existsSync(coreLib)) return siblingRunner
+  } catch {
+    // Ignore and fall back to package / local checkout resolution.
+  }
   const pkgName = `@tic80-tui/${process.platform}-${process.arch}`
   try {
     const req = createRequire(import.meta.url)
