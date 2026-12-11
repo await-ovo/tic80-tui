@@ -20,9 +20,7 @@
 
 ---
 
-<p align="center">
-  <video src="https://github.com/user-attachments/assets/06dafb83-7fa8-4db1-bca3-91fdef5d8c01" width="640" controls></video>
-</p>
+https://github.com/user-attachments/assets/06dafb83-7fa8-4db1-bca3-91fdef5d8c01
 
 ## 核心特性
 
