@@ -72,9 +72,9 @@ npx tic80-tui browse
 | `↑` `↓` `←` `→` | 十字键（D-pad） |
 | `Z` / `X` / `A` / `S` | 手柄 A / B / X / Y 键 |
 | 字母、数字、`Enter`、`Space`、`F1–F12` | 透传至 TIC-80 `key()` / `keyp()` |
-| `Esc` | 暂停菜单（`Esc` 继续 · `C` 切换掌机外壳 · `M` 静音 · `Q` 退出） |
+| `Esc` | 暂停菜单（`Esc` 继续 · `S` 开启/关闭局域网 2P–4P 联机 · `Y` 复制加入命令 · `C` 切换掌机外壳 · `M` 静音 · `Q` 退出） |
 
-> 目前支持 1P 手柄与全键盘输入；需要鼠标输入的卡带暂不支持。
+> 支持 1P–4P 手柄（游戏内随时开启局域网联机）与全键盘输入；需要鼠标输入的卡带暂不支持。
 
 ## 终端图形协议支持
 
@@ -135,6 +135,7 @@ node examples/embedded.mjs <id|path> # 或指定短 ID / 本地 .tic 路径
 | `tic80-tui` | 打开交互式 Arcade 游戏大厅（支持 `--mute`、`--fps <1-60>`、`--renderer <auto\|image\|iterm\|blocks>`） |
 | `tic80-tui browse` | 打开官方精选目录并支持实时封面预览 |
 | `tic80-tui play <file-or-id>` | 运行本地 `.tic` 文件或本地库中的唯一 ID 前缀 |
+| `tic80-tui join <host>` | 加入局域网中的 2P–4P 联机房间（如 `192.168.1.42`） |
 | `tic80-tui add <file>` | 导入本地卡带到卡带库并输出 ID |
 | `tic80-tui list [--path]` | 列出本地已保存的卡带（加 `-p` / `--path` 显示完整路径） |
 | `tic80-tui remove <id>` | 从本地库删除指定卡带 |

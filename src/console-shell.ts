@@ -14,6 +14,7 @@ export interface ConsoleShellState {
   hasAudio: boolean
   paused: boolean
   lastKey?: string
+  badge?: string
 }
 
 type HexColor = `#${string}`
@@ -92,6 +93,7 @@ function litPalette(pal: ButtonPalette): ButtonPalette {
 
 const PILL_IDLE: StyleInput = { fg: '#f4f4f5', bg: '#52525b', bold: true }
 const PILL_ON: StyleInput = { fg: '#bbf7d0', bg: '#52525b', bold: true }
+const PILL_NET: StyleInput = { fg: '#0c4a6e', bg: '#7dd3fc', bold: true }
 const PILL_KBD: StyleInput = { fg: '#ffffff', bg: '#18181b', bold: true }
 const LEGEND: StyleInput = { fg: '#52525b', bg: SHELL_BG_HEX, bold: true }
 const SPEAKER: StyleInput = { fg: '#71717a', bg: SHELL_BG_HEX, bold: true }
@@ -185,6 +187,10 @@ function drawPixelCanvas(
       }
     }
   }
+}
+
+function gapWidthForBadge(bodyCols: number) {
+  return bodyCols >= 64
 }
 
 export function canShowConsoleShell(area: Rect) {
@@ -293,6 +299,13 @@ export function drawConsoleShell(
   const brandY = lens.y + lens.rows
   text(frame, lens.x + 1, brandY, 'TIC-80', LENS_LOGO, body)
   text(frame, lens.x + 8, brandY, 'POCKET', LEGEND, body)
+  if (state.badge && gapWidthForBadge(body.columns)) {
+    const badgeStr = ` ${state.badge} `
+    const badgeX = lens.x + lens.columns - badgeStr.length
+    if (badgeX > lens.x + 15) {
+      text(frame, badgeX, brandY, badgeStr, PILL_NET, body)
+    }
+  }
 
   // 3. Compact pixel-art lower control deck rendered with half-block (`▀`) sprites
   const deckY = brandY + 1

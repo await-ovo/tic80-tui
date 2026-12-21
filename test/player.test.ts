@@ -8,6 +8,7 @@ import {
   supportsKittyOverride,
 } from '../src/adapters/vercel-tui/iterm.js'
 import { canShowConsoleShell, drawConsoleShell } from '../src/console-shell.js'
+import { drawPauseModal } from '../src/play.js'
 import type { Cart, Pixels } from '../src/runtime.js'
 import { decodeGifFirstFrame } from '../src/utils.js'
 
@@ -303,5 +304,48 @@ describe('embedded player', () => {
     expect(screenRect).toBeDefined()
     expect(screenRect!.columns).toBeGreaterThanOrEqual(16)
     expect(screenRect!.rows).toBeGreaterThanOrEqual(4)
+  })
+
+  it('shows the LAN join command in the pause modal across 120x40, 80x28, 80x25, and 80x24 terminals', () => {
+    const joinCmd = 'tic80-tui join 192.168.1.42'
+    const sizes: Array<[number, number]> = [
+      [120, 40],
+      [80, 28],
+      [80, 25],
+      [80, 24],
+    ]
+    for (const [columns, rows] of sizes) {
+      const ui = createTestApp({
+        columns,
+        rows,
+        view(frame: Frame) {
+          const stage = { x: 0, y: 0, columns, rows: rows - 1 }
+          const screenRect = canShowConsoleShell(stage)
+            ? drawConsoleShell(frame, stage, {
+                title: 'RED vs GREEN SOCCER',
+                fps: 30,
+                muted: false,
+                hasAudio: true,
+                paused: true,
+                badge: 'LAN 192.168.1.42 · 1/4P',
+              })
+            : stage
+          drawPauseModal(frame, screenRect, {
+            title: 'RED vs GREEN SOCCER',
+            author: 'indie-dev',
+            statusLine: joinCmd,
+            showShell: true,
+            audioEnabled: true,
+            muted: false,
+            canShare: true,
+            sharing: true,
+            players: 1,
+            isRemote: false,
+          })
+        },
+      })
+      const output = ui.screen().join('\n')
+      expect(output).toContain(joinCmd)
+    }
   })
 })

@@ -1,5 +1,5 @@
-// A synchronous libretro frontend. Each 10-byte packet on stdin requests one game tick:
-//   [gamepad: u8, flags_and_count: u8 (bit7=muted, bits0..3=key_count 0..4), keys: u16le[4]]
+// A synchronous libretro frontend. Each 13-byte packet on stdin requests one game tick:
+//   [gamepads: u8[4] (1P..4P), flags_and_count: u8 (bit7=muted, bits0..3=key_count 0..4), keys: u16le[4]]
 // stdout carries a little-endian (width, height) pair followed by packed RGBA.
 #include "vendor/libretro.h"
 #include <signal.h>
@@ -24,16 +24,17 @@
 // TIC-80 native screen is 240x136, or 256x144 with the overscan border enabled.
 #define TIC80_MAX_WIDTH 256
 #define TIC80_MAX_HEIGHT 144
-// TIC-80 hardware supports up to 4 simultaneous keyboard keys per tick.
+// TIC-80 hardware supports up to 4 players and 4 simultaneous keyboard keys per tick.
+#define TIC80_MAX_PLAYERS 4
 #define TIC80_MAX_KEYS 4
-#define TICK_PACKET_SIZE (2 + TIC80_MAX_KEYS * 2)
+#define TICK_PACKET_SIZE (TIC80_MAX_PLAYERS + 1 + TIC80_MAX_KEYS * 2)
 #define AUDIO_SAMPLE_RATE 44100
 #define AUDIO_CHANNELS 2
 // Throttle continuous pmem writes to at most once per second (60 ticks),
 // while still flushing immediately on the first change and before exit.
 #define SAVE_THROTTLE_FRAMES 60
 
-static unsigned buttons;
+static uint8_t buttons[TIC80_MAX_PLAYERS];
 static uint16_t active_keys[TIC80_MAX_KEYS];
 static unsigned active_key_count;
 static uint16_t prev_keys[TIC80_MAX_KEYS];
@@ -202,15 +203,17 @@ static int16_t input(unsigned port, unsigned device, unsigned index,
       RETRO_DEVICE_ID_JOYPAD_LEFT, RETRO_DEVICE_ID_JOYPAD_RIGHT,
       RETRO_DEVICE_ID_JOYPAD_B,    RETRO_DEVICE_ID_JOYPAD_A,
       RETRO_DEVICE_ID_JOYPAD_Y,    RETRO_DEVICE_ID_JOYPAD_X};
-  if (port || index)
+  if (index)
     return 0;
   if (device == RETRO_DEVICE_KEYBOARD)
-    return has_key(active_keys, active_key_count, (uint16_t)id) ? 1 : 0;
-  if (device != RETRO_DEVICE_JOYPAD)
+    return port == 0 && has_key(active_keys, active_key_count, (uint16_t)id)
+               ? 1
+               : 0;
+  if (device != RETRO_DEVICE_JOYPAD || port >= TIC80_MAX_PLAYERS)
     return 0;
   for (unsigned i = 0; i < 8; ++i)
     if (id == ids[i])
-      return (buttons >> i) & 1;
+      return (buttons[port] >> i) & 1;
   return 0;
 }
 static bool flush_save(const char *path, const char *tmp, const uint8_t *ram,
@@ -291,13 +294,14 @@ int main(int argc, char **argv) {
   bool save_dirty = false;
   uint8_t pkt[TICK_PACKET_SIZE];
   while (!stopping && fread(pkt, 1, sizeof(pkt), stdin) == sizeof(pkt)) {
-    buttons = pkt[0];
-    audio_muted = (pkt[1] & 0x80) != 0;
-    unsigned raw_count = pkt[1] & 0x0f;
+    for (unsigned p = 0; p < TIC80_MAX_PLAYERS; ++p)
+      buttons[p] = pkt[p];
+    audio_muted = (pkt[TIC80_MAX_PLAYERS] & 0x80) != 0;
+    unsigned raw_count = pkt[TIC80_MAX_PLAYERS] & 0x0f;
     active_key_count = raw_count > TIC80_MAX_KEYS ? TIC80_MAX_KEYS : raw_count;
     for (unsigned i = 0; i < active_key_count; ++i) {
-      active_keys[i] =
-          (uint16_t)pkt[2 + i * 2] | ((uint16_t)pkt[3 + i * 2] << 8);
+      unsigned offset = TIC80_MAX_PLAYERS + 1 + i * 2;
+      active_keys[i] = (uint16_t)pkt[offset] | ((uint16_t)pkt[offset + 1] << 8);
     }
     if (kbd_callback.callback) {
       for (unsigned i = 0; i < prev_key_count; ++i) {

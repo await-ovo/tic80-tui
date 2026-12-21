@@ -16,7 +16,12 @@ import {
   removeCart,
   resolveCart,
 } from './carts.js'
-import { type PlayOptions, type RendererMode, playCart } from './play.js'
+import {
+  type PlayOptions,
+  type RendererMode,
+  joinLanGame,
+  playCart,
+} from './play.js'
 import { defaultRunner } from './runtime.js'
 import { cleanCartName, prettyPath } from './utils.js'
 
@@ -99,6 +104,15 @@ cli
   .command('play <file-or-id>', 'Start a local cartridge')
   .action((ref: string, opts) =>
     run(async () => playCart(await resolveCart(ref), parsePlayOptions(opts))),
+  )
+
+cli
+  .command('join <host>', 'Join a LAN multiplayer session (e.g. 192.168.1.42)')
+  .action((target: string, opts: Record<string, unknown>) =>
+    run(async () => {
+      const { renderer, fps } = parsePlayOptions(opts)
+      await joinLanGame(target, { renderer, fps })
+    }),
   )
 
 cli
@@ -224,7 +238,7 @@ cli.command('doctor', 'Report runtime and terminal capabilities').action(() =>
         {
           icon: green('✔'),
           label: 'Input',
-          value: '1P gamepad + keyboard (held-key tracking)',
+          value: '1P-4P gamepad + keyboard (held-key tracking)',
         },
         {
           icon: green('✔'),

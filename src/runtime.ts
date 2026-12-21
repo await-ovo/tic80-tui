@@ -27,8 +27,9 @@ export interface PlayerOptions {
   onAudio?: (stereoPcm: Buffer) => void
 }
 
+const MAX_PLAYERS = 4
 const MAX_KEYS = 4
-const TICK_PACKET_SIZE = 2 + MAX_KEYS * 2
+const TICK_PACKET_SIZE = MAX_PLAYERS + 1 + MAX_KEYS * 2
 
 /** Extract standard TIC-80 header tags (`-- title:`, `-- author:`, `-- input:`, etc.). */
 export function parseCartMetadata(bytes: Buffer): CartMetadata {
@@ -64,13 +65,15 @@ export function parseCartMetadata(bytes: Buffer): CartMetadata {
   return meta
 }
 
-function encodeTick(gamepad: number, keys: number[], muted = false) {
+function encodeTick(gamepads: Uint8Array, keys: number[], muted = false) {
   const buf = Buffer.alloc(TICK_PACKET_SIZE)
-  buf[0] = gamepad & 255
+  for (let p = 0; p < MAX_PLAYERS; p++) {
+    buf[p] = (gamepads[p] ?? 0) & 255
+  }
   const count = Math.min(keys.length, MAX_KEYS)
-  buf[1] = count | (muted ? 0x80 : 0)
+  buf[MAX_PLAYERS] = count | (muted ? 0x80 : 0)
   for (let i = 0; i < count; i++) {
-    buf.writeUInt16LE(keys[i] & 0xffff, 2 + i * 2)
+    buf.writeUInt16LE(keys[i] & 0xffff, MAX_PLAYERS + 1 + i * 2)
   }
   return buf
 }
@@ -145,8 +148,9 @@ export async function openCart(path: string, options: PlayerOptions = {}) {
   const output = child.stdout!
   let diagnostics = ''
   let latest: Pixels | undefined
-  let mask = 0
-  let pressed = 0
+  const mask = new Uint8Array(MAX_PLAYERS)
+  const pressed = new Uint8Array(MAX_PLAYERS)
+  const tickPads = new Uint8Array(MAX_PLAYERS)
   let paused = false
   let muted = !options.audio
   let closed = false
@@ -198,8 +202,11 @@ export async function openCart(path: string, options: PlayerOptions = {}) {
         for (const k of heldKeys) {
           if (keys.length < MAX_KEYS && !tappedKeys.has(k)) keys.push(k)
         }
-        input.write(encodeTick(mask | pressed, keys, muted))
-        pressed = 0
+        for (let p = 0; p < MAX_PLAYERS; p++) {
+          tickPads[p] = mask[p] | pressed[p]
+          pressed[p] = 0
+        }
+        input.write(encodeTick(tickPads, keys, muted))
         tappedKeys.clear()
       },
       Math.max(0, deadline - now),
@@ -232,7 +239,7 @@ export async function openCart(path: string, options: PlayerOptions = {}) {
     if (latest) ready()
     schedule()
   })
-  input.write(encodeTick(0, [], muted))
+  input.write(encodeTick(new Uint8Array(MAX_PLAYERS), [], muted))
   const startup = setTimeout(
     () => terminate(new Error('Timed out waiting for the first frame')),
     15000,
@@ -254,9 +261,11 @@ export async function openCart(path: string, options: PlayerOptions = {}) {
     },
     meta,
     done,
-    setGamepad(value: number) {
-      pressed |= value & ~mask
-      mask = value & 255
+    setGamepad(value: number, port = 0) {
+      if (port < 0 || port >= MAX_PLAYERS) return
+      const next = value & 255
+      pressed[port] |= next & ~mask[port]
+      mask[port] = next
     },
     setKeys(codes: Iterable<number>) {
       const next = new Set<number>()
@@ -277,7 +286,8 @@ export async function openCart(path: string, options: PlayerOptions = {}) {
     pause(value: boolean) {
       if (paused === value) return
       paused = value
-      mask = pressed = 0
+      mask.fill(0)
+      pressed.fill(0)
       heldKeys.clear()
       tappedKeys.clear()
       if (value && timer) {

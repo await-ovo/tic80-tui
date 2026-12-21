@@ -73,9 +73,9 @@ Use `←` / `→` (or `Tab`) to switch categories, `/` to search, and `Enter` to
 | `↑` `↓` `←` `→` | D-pad |
 | `Z` / `X` / `A` / `S` | Gamepad A / B / X / Y |
 | Letters, digits, `Enter`, `Space`, `F1–F12` | Forwarded to TIC-80 `key()` / `keyp()` |
-| `Esc` | Pause menu (`Esc` resume · `C` toggle console shell · `M` mute · `Q` leave) |
+| `Esc` | Pause menu (`Esc` resume · `S` share 2P–4P LAN · `Y` copy join command · `C` toggle console shell · `M` mute · `Q` leave) |
 
-> Supports 1P gamepad and full keyboard input. Cartridges requiring mouse input are not yet supported.
+> Supports 1P–4P gamepad (with in-game LAN sharing) and full keyboard input. Cartridges requiring mouse input are not yet supported.
 
 ## Terminal graphics support
 
@@ -136,6 +136,7 @@ node examples/embedded.mjs <id|path> # or pass a library ID prefix / .tic path
 | `tic80-tui` | Open the interactive Arcade browser (`--mute`, `--fps <1-60>`, `--renderer <auto\|image\|iterm\|blocks>`) |
 | `tic80-tui browse` | Open the Arcade browser on the Featured catalog with live cover previews |
 | `tic80-tui play <file-or-id>` | Play a local `.tic` file or unique local library ID prefix |
+| `tic80-tui join <host>` | Join a 2P–4P LAN session shared from another terminal (e.g. `192.168.1.42`) |
 | `tic80-tui add <file>` | Import a local cartridge and print its ID |
 | `tic80-tui list [--path]` | List saved cartridge IDs and names (`-p` / `--path` prints full paths) |
 | `tic80-tui remove <id>` | Remove library copies of a cartridge |
